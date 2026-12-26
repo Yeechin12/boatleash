@@ -5,10 +5,7 @@
       "item": "minecraft:paper"
     },
     {
-      "item": "minecraft:string"
-    },
-    {
-      "item": "minecraft:gold_ingot"
+      "tag": "boatleash:metal_nuggets"
     }
   ],
   "result": {
