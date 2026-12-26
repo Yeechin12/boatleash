@@ -7,7 +7,9 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.decoration.LeashFenceKnotEntity;
+import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.item.ItemStack;
@@ -39,21 +41,33 @@ public final class LeashBoatEvents {
     }
 
     @SubscribeEvent
-    public static void onBoatInteract(PlayerInteractEvent.EntityInteract event) {
+    public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
         Entity target = event.getTarget();
-        if (!(target instanceof Boat boat) || LeashHelper.hasHolder(boat)) {
-            return;
-        }
         Player player = event.getEntity();
         ItemStack stack = player.getItemInHand(event.getHand());
         if (!stack.is(Items.LEAD)) {
             return;
         }
-        if (!event.getLevel().isClientSide) {
-            LeashHelper.setHolder(boat, player);
-            stack.shrink(1);
+        if (target instanceof Boat boat) {
+            if (LeashHelper.hasHolder(boat)) {
+                return;
+            }
+            if (!event.getLevel().isClientSide) {
+                LeashHelper.setHolder(boat, player);
+                stack.shrink(1);
+            }
+        } else if (target instanceof AbstractVillager villager) {
+            if (villager.isLeashed()) {
+                return;
+            }
+            if (!event.getLevel().isClientSide) {
+                villager.setLeashedTo(player, true);
+                stack.shrink(1);
+            }
+        } else {
+            return;
         }
-        event.getLevel().playSound(player, boat, SoundEvents.LEASH_KNOT_PLACE, SoundSource.NEUTRAL, 1.0F, 1.0F);
+        event.getLevel().playSound(player, target, SoundEvents.LEASH_KNOT_PLACE, SoundSource.NEUTRAL, 1.0F, 1.0F);
         event.setCancellationResult(InteractionResult.sidedSuccess(event.getLevel().isClientSide));
         event.setCanceled(true);
     }
@@ -72,7 +86,9 @@ public final class LeashBoatEvents {
         }
         List<Boat> boats = level.getEntitiesOfClass(Boat.class, new AABB(pos).inflate(LEASH_RANGE),
                 boat -> LeashHelper.getHolder(boat) == player);
-        if (boats.isEmpty()) {
+        List<Mob> mobs = level.getEntitiesOfClass(Mob.class, new AABB(pos).inflate(LEASH_RANGE),
+                mob -> mob.getLeashHolder() == player);
+        if (boats.isEmpty() && mobs.isEmpty()) {
             return;
         }
         if (!level.isClientSide) {
@@ -81,6 +97,9 @@ public final class LeashBoatEvents {
             for (Boat boat : boats) {
                 LeashHelper.setHolder(boat, knot);
                 RESOLVED_HOLDERS.put(boat, knot);
+            }
+            for (Mob mob : mobs) {
+                mob.setLeashedTo(knot, true);
             }
             stack.shrink(1);
         }
